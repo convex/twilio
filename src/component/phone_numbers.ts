@@ -6,26 +6,25 @@ import {
   internalQuery,
 } from "./_generated/server.js";
 import { internal } from "./_generated/api.js";
+import { resolveCredentials } from "./credentials.js";
 import { twilioRequest, attemptToParse } from "./utils.js";
 import schema from "./schema.js";
 
 export const create = action({
   args: {
-    account_sid: v.string(),
-    auth_token: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
+    // Deprecated: use TWILIO_AUTH_TOKEN env var.
+    auth_token: v.optional(v.string()),
     number: v.string(),
   },
   handler: async (ctx, args) => {
+    const { account_sid, auth_token } = resolveCredentials(args);
     const path = "IncomingPhoneNumbers.json";
     const body = {
       PhoneNumber: args.number,
     };
-    const data = await twilioRequest(
-      path,
-      args.account_sid,
-      args.auth_token,
-      body,
-    );
+    const data = await twilioRequest(path, account_sid, auth_token, body);
     const id = await ctx.runMutation(internal.phone_numbers.insert, {
       phone_number: data,
     });
@@ -117,24 +116,27 @@ export const queryByPhoneNumber = internalQuery({
 
 export const updateSmsUrl = action({
   args: {
-    account_sid: v.string(),
-    auth_token: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
+    // Deprecated: use TWILIO_AUTH_TOKEN env var.
+    auth_token: v.optional(v.string()),
     sid: v.string(),
     sms_url: v.string(),
   },
   handler: async (ctx, args) => {
+    const { account_sid, auth_token } = resolveCredentials(args);
     const path = `IncomingPhoneNumbers/${args.sid}.json`;
     const phone_number = await ctx.runQuery(internal.phone_numbers.get, {
       sid: args.sid,
-      account_sid: args.account_sid,
+      account_sid,
     });
     let convexId;
     if (!phone_number) {
       console.log("Phone number not found in table - fetching from Twilio");
       const data = await twilioRequest(
         path,
-        args.account_sid,
-        args.auth_token,
+        account_sid,
+        auth_token,
         {},
         "GET",
       );
@@ -148,7 +150,7 @@ export const updateSmsUrl = action({
     const body = {
       SmsUrl: args.sms_url,
     };
-    await twilioRequest(path, args.account_sid, args.auth_token, body, "POST");
+    await twilioRequest(path, account_sid, auth_token, body, "POST");
     await ctx.runMutation(internal.phone_numbers.patch, {
       convexId,
       sms_url: args.sms_url,
@@ -158,8 +160,10 @@ export const updateSmsUrl = action({
 
 export const getByPhoneNumber = internalAction({
   args: {
-    account_sid: v.string(),
-    auth_token: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
+    // Deprecated: use TWILIO_AUTH_TOKEN env var.
+    auth_token: v.optional(v.string()),
     phone_number: v.string(),
   },
   returns: v.object({
@@ -168,11 +172,12 @@ export const getByPhoneNumber = internalAction({
     _creationTime: v.number(),
   }),
   handler: async (ctx, args) => {
+    const { account_sid, auth_token } = resolveCredentials(args);
     const phone_number: any = await ctx.runQuery(
       internal.phone_numbers.queryByPhoneNumber,
       {
         phone_number: args.phone_number,
-        account_sid: args.account_sid,
+        account_sid,
       },
     );
     if (!phone_number) {
@@ -183,8 +188,8 @@ export const getByPhoneNumber = internalAction({
       const path = `IncomingPhoneNumbers.json?PhoneNumber=${phone_number}`;
       const data = await twilioRequest(
         path,
-        args.account_sid,
-        args.auth_token,
+        account_sid,
+        auth_token,
         {},
         "GET",
       );

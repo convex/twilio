@@ -47,26 +47,42 @@ Install the component package:
 npm install @convex-dev/twilio
 ```
 
+Set your Twilio credentials in your deployment environment:
+
+```sh
+npx convex env set TWILIO_ACCOUNT_SID ACxxxxx
+npx convex env set TWILIO_AUTH_TOKEN xxxxx
+```
+
 Create a `convex.config.ts` file in your app's `convex/` folder and install the
-component by calling `use`:
+component by calling `use`, passing the credentials to it as component
+environment variables:
 
 ```ts
 // convex/convex.config.ts
 import { defineApp } from "convex/server";
+import { v } from "convex/values";
 import twilio from "@convex-dev/twilio/convex.config.js";
 
-const app = defineApp();
-app.use(twilio);
+const app = defineApp({
+  env: {
+    TWILIO_ACCOUNT_SID: v.string(),
+    TWILIO_AUTH_TOKEN: v.string(),
+  },
+});
+app.use(twilio, {
+  env: {
+    TWILIO_ACCOUNT_SID: app.env.TWILIO_ACCOUNT_SID,
+    TWILIO_AUTH_TOKEN: app.env.TWILIO_AUTH_TOKEN,
+  },
+});
 
 export default app;
 ```
 
-Set your API credentials:
-
-```sh
-npx convex env set TWILIO_ACCOUNT_SID=ACxxxxx
-npx convex env set TWILIO_AUTH_TOKEN=xxxxx
-```
+See
+[passing environment variables to components](https://docs.convex.dev/production/environment-variables#component-env-vars)
+for how component env vars work.
 
 Instantiate a Twilio Component client in a file in your app's `convex/` folder:
 
@@ -95,6 +111,40 @@ const http = httpRouter();
 twilio.registerRoutes(http);
 export default http;
 ```
+
+### Multiple Twilio accounts
+
+Each install of the component serves one Twilio account. To use several
+accounts, install the component once per account, each with its own env:
+
+```ts
+// convex/convex.config.ts
+const app = defineApp({
+  env: {
+    TWILIO_ACCOUNT_SID: v.string(),
+    TWILIO_AUTH_TOKEN: v.string(),
+    TWILIO_OTHER_ACCOUNT_SID: v.string(),
+    TWILIO_OTHER_AUTH_TOKEN: v.string(),
+  },
+});
+app.use(twilio, {
+  env: {
+    TWILIO_ACCOUNT_SID: app.env.TWILIO_ACCOUNT_SID,
+    TWILIO_AUTH_TOKEN: app.env.TWILIO_AUTH_TOKEN,
+  },
+});
+app.use(twilio, {
+  name: "twilioOther",
+  env: {
+    TWILIO_ACCOUNT_SID: app.env.TWILIO_OTHER_ACCOUNT_SID,
+    TWILIO_AUTH_TOKEN: app.env.TWILIO_OTHER_AUTH_TOKEN,
+  },
+});
+```
+
+Then create a client for each, e.g.
+`new Twilio(components.twilioOther, { httpPrefix: "/twilio-other" })`, and
+register both clients' routes.
 
 ## Sending Messages
 

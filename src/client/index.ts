@@ -27,8 +27,10 @@ export type MessageHandler = FunctionReference<
 export class Twilio<
   From extends { defaultFrom?: string } | Record<string, never>,
 > {
-  public readonly accountSid: string;
-  public readonly authToken: string;
+  // @deprecated Set `TWILIO_ACCOUNT_SID` as component env instead.
+  public readonly accountSid: string | undefined;
+  // @deprecated Set `TWILIO_AUTH_TOKEN` as component env instead.
+  public readonly authToken: string | undefined;
   public readonly httpPrefix: string;
   public readonly defaultFrom?: From["defaultFrom"];
   public incomingMessageCallback?: MessageHandler;
@@ -37,29 +39,47 @@ export class Twilio<
   constructor(
     public componentApi: ComponentApi,
     options: {
+      /**
+       * @deprecated Pass `TWILIO_ACCOUNT_SID` to the component as an env var
+       * instead: `app.use(twilio, { env: { TWILIO_ACCOUNT_SID: app.env.TWILIO_ACCOUNT_SID, ... } })`
+       * in `convex/convex.config.ts`.
+       */
       TWILIO_ACCOUNT_SID?: string;
+      /**
+       * @deprecated Pass `TWILIO_AUTH_TOKEN` to the component as an env var
+       * instead: `app.use(twilio, { env: { TWILIO_AUTH_TOKEN: app.env.TWILIO_AUTH_TOKEN, ... } })`
+       * in `convex/convex.config.ts`.
+       */
       TWILIO_AUTH_TOKEN?: string;
       httpPrefix?: string;
       incomingMessageCallback?: MessageHandler;
       defaultOutgoingMessageCallback?: MessageHandler;
     } & From,
   ) {
+    // Deprecated: forwarded to the component as a fallback for when its
+    // TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN env vars are not set.
     this.accountSid =
-      options?.TWILIO_ACCOUNT_SID ?? process.env.TWILIO_ACCOUNT_SID!;
+      options?.TWILIO_ACCOUNT_SID ||
+      process.env.TWILIO_ACCOUNT_SID ||
+      undefined;
     this.authToken =
-      options?.TWILIO_AUTH_TOKEN ?? process.env.TWILIO_AUTH_TOKEN!;
-    if (!this.accountSid || !this.authToken) {
-      throw new Error(
-        "Missing Twilio credentials\n\n" +
-          "npx convex env set TWILIO_ACCOUNT_SID=ACxxxxx\n" +
-          "npx convex env set TWILIO_AUTH_TOKEN=xxxxx",
-      );
-    }
+      options?.TWILIO_AUTH_TOKEN || process.env.TWILIO_AUTH_TOKEN || undefined;
     this.defaultFrom = options.defaultFrom;
     this.httpPrefix = options?.httpPrefix ?? "/twilio";
     this.incomingMessageCallback = options?.incomingMessageCallback;
     this.defaultOutgoingMessageCallback =
       options?.defaultOutgoingMessageCallback;
+  }
+
+  // The deprecated values forwarded to the component, omitting unset ones.
+  private forwardedAccountSid() {
+    return this.accountSid ? { account_sid: this.accountSid } : {};
+  }
+  private forwardedCredentials() {
+    return {
+      ...this.forwardedAccountSid(),
+      ...(this.authToken ? { auth_token: this.authToken } : {}),
+    };
   }
 
   /**
@@ -78,7 +98,7 @@ export class Twilio<
 
         if (sid && status) {
           await ctx.runMutation(this.componentApi.messages.updateStatus, {
-            account_sid: this.accountSid,
+            ...this.forwardedAccountSid(),
             sid: sid ?? "",
             status: status ?? "",
           });
@@ -98,8 +118,7 @@ export class Twilio<
         await ctx.runAction(
           this.componentApi.messages.getFromTwilioBySidAndInsert,
           {
-            account_sid: this.accountSid,
-            auth_token: this.authToken,
+            ...this.forwardedCredentials(),
             sid: requestValues.get("SmsSid") ?? "",
             incomingMessageCallback:
               this.incomingMessageCallback &&
@@ -152,8 +171,7 @@ export class Twilio<
       from,
       to: args.to,
       body: args.body,
-      account_sid: this.accountSid,
-      auth_token: this.authToken,
+      ...this.forwardedCredentials(),
       status_callback:
         process.env.CONVEX_SITE_URL + this.httpPrefix + "/message-status",
       callback: args.callback
@@ -173,8 +191,7 @@ export class Twilio<
    */
   async registerIncomingSmsHandler(ctx: ActionCtx, args: { sid: string }) {
     return ctx.runAction(this.componentApi.phone_numbers.updateSmsUrl, {
-      account_sid: this.accountSid,
-      auth_token: this.authToken,
+      ...this.forwardedCredentials(),
       sid: args.sid,
       sms_url:
         process.env.CONVEX_SITE_URL + this.httpPrefix + "/incoming-message",
@@ -195,7 +212,7 @@ export class Twilio<
   ) {
     return ctx.runQuery(this.componentApi.messages.list, {
       ...args,
-      account_sid: this.accountSid,
+      ...this.forwardedAccountSid(),
     });
   }
 
@@ -213,7 +230,7 @@ export class Twilio<
   ) {
     return ctx.runQuery(this.componentApi.messages.listIncoming, {
       ...args,
-      account_sid: this.accountSid,
+      ...this.forwardedAccountSid(),
     });
   }
 
@@ -231,7 +248,7 @@ export class Twilio<
   ) {
     return ctx.runQuery(this.componentApi.messages.listOutgoing, {
       ...args,
-      account_sid: this.accountSid,
+      ...this.forwardedAccountSid(),
     });
   }
 
@@ -248,7 +265,7 @@ export class Twilio<
     args: { sid: string },
   ) {
     return ctx.runQuery(this.componentApi.messages.getBySid, {
-      account_sid: this.accountSid,
+      ...this.forwardedAccountSid(),
       sid: args.sid,
     });
   }
@@ -268,7 +285,7 @@ export class Twilio<
   ) {
     return ctx.runQuery(this.componentApi.messages.getTo, {
       ...args,
-      account_sid: this.accountSid,
+      ...this.forwardedAccountSid(),
     });
   }
 
@@ -287,7 +304,7 @@ export class Twilio<
   ) {
     return ctx.runQuery(this.componentApi.messages.getFrom, {
       ...args,
-      account_sid: this.accountSid,
+      ...this.forwardedAccountSid(),
     });
   }
 
@@ -306,7 +323,7 @@ export class Twilio<
   ) {
     return ctx.runQuery(this.componentApi.messages.getByCounterparty, {
       ...args,
-      account_sid: this.accountSid,
+      ...this.forwardedAccountSid(),
     });
   }
 }
