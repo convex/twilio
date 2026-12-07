@@ -6,6 +6,7 @@ import {
   query,
 } from "./_generated/server.js";
 import { internal } from "./_generated/api.js";
+import { resolveAccountSid, resolveCredentials } from "./credentials.js";
 import { twilioRequest } from "./utils.js";
 import schema from "./schema.js";
 import type {
@@ -23,8 +24,10 @@ const callbackValidator = v.string() as VString<
 
 export const create = action({
   args: {
-    account_sid: v.string(),
-    auth_token: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
+    // Deprecated: use TWILIO_AUTH_TOKEN env var.
+    auth_token: v.optional(v.string()),
     from: v.string(),
     to: v.string(),
     body: v.string(),
@@ -33,10 +36,11 @@ export const create = action({
   },
   returns: schema.tables.messages.validator,
   handler: async (ctx, args): Promise<Message> => {
+    const { account_sid, auth_token } = resolveCredentials(args);
     const message = await twilioRequest(
       "Messages.json",
-      args.account_sid,
-      args.auth_token,
+      account_sid,
+      auth_token,
       {
         From: args.from,
         To: args.to,
@@ -74,17 +78,17 @@ export const insert = internalMutation({
 
 export const list = query({
   args: {
-    account_sid: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
     limit: v.optional(v.number()),
   },
   returns: v.array(schema.tables.messages.validator),
   handler: async (ctx, args) => {
+    const account_sid = resolveAccountSid(args.account_sid);
     return takeOrCollectFields(
       ctx.db
         .query("messages")
-        .withIndex("by_account_sid", (q) =>
-          q.eq("account_sid", args.account_sid),
-        ),
+        .withIndex("by_account_sid", (q) => q.eq("account_sid", account_sid)),
       args.limit,
     );
   },
@@ -92,16 +96,18 @@ export const list = query({
 
 export const listIncoming = query({
   args: {
-    account_sid: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
     limit: v.optional(v.number()),
   },
   returns: v.array(schema.tables.messages.validator),
   handler: async (ctx, args) => {
+    const account_sid = resolveAccountSid(args.account_sid);
     return takeOrCollectFields(
       ctx.db
         .query("messages")
         .withIndex("by_account_sid_and_direction", (q) =>
-          q.eq("account_sid", args.account_sid).eq("direction", "inbound"),
+          q.eq("account_sid", account_sid).eq("direction", "inbound"),
         ),
       args.limit,
     );
@@ -109,16 +115,18 @@ export const listIncoming = query({
 });
 export const listOutgoing = query({
   args: {
-    account_sid: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
     limit: v.optional(v.number()),
   },
   returns: v.array(schema.tables.messages.validator),
   handler: async (ctx, args) => {
+    const account_sid = resolveAccountSid(args.account_sid);
     return takeOrCollectFields(
       ctx.db
         .query("messages")
         .withIndex("by_account_sid_and_direction", (q) =>
-          q.eq("account_sid", args.account_sid).eq("direction", "outbound-api"),
+          q.eq("account_sid", account_sid).eq("direction", "outbound-api"),
         ),
       args.limit,
     );
@@ -127,15 +135,17 @@ export const listOutgoing = query({
 
 export const getBySid = query({
   args: {
-    account_sid: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
     sid: v.string(),
   },
   returns: v.union(schema.tables.messages.validator, v.null()),
   handler: async (ctx, args) => {
+    const account_sid = resolveAccountSid(args.account_sid);
     const message = await ctx.db
       .query("messages")
       .withIndex("by_sid", (q) =>
-        q.eq("account_sid", args.account_sid).eq("sid", args.sid),
+        q.eq("account_sid", account_sid).eq("sid", args.sid),
       )
       .first();
     return message && withoutSystemFields(message);
@@ -144,17 +154,19 @@ export const getBySid = query({
 
 export const getTo = query({
   args: {
-    account_sid: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
     to: v.string(),
     limit: v.optional(v.number()),
   },
   returns: v.array(schema.tables.messages.validator),
   handler: async (ctx, args) => {
+    const account_sid = resolveAccountSid(args.account_sid);
     return takeOrCollectFields(
       ctx.db
         .query("messages")
         .withIndex("by_to", (q) =>
-          q.eq("account_sid", args.account_sid).eq("to", args.to),
+          q.eq("account_sid", account_sid).eq("to", args.to),
         ),
       args.limit,
     );
@@ -163,17 +175,19 @@ export const getTo = query({
 
 export const getFrom = query({
   args: {
-    account_sid: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
     from: v.string(),
     limit: v.optional(v.number()),
   },
   returns: v.array(schema.tables.messages.validator),
   handler: async (ctx, args) => {
+    const account_sid = resolveAccountSid(args.account_sid);
     return takeOrCollectFields(
       ctx.db
         .query("messages")
         .withIndex("by_from", (q) =>
-          q.eq("account_sid", args.account_sid).eq("from", args.from),
+          q.eq("account_sid", account_sid).eq("from", args.from),
         ),
       args.limit,
     );
@@ -182,18 +196,20 @@ export const getFrom = query({
 
 export const getByCounterparty = query({
   args: {
-    account_sid: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
     counterparty: v.string(),
     limit: v.optional(v.number()),
   },
   returns: v.array(schema.tables.messages.validator),
   handler: async (ctx, args) => {
+    const account_sid = resolveAccountSid(args.account_sid);
     return takeOrCollectFields(
       ctx.db
         .query("messages")
         .withIndex("by_counterparty", (q) =>
           q
-            .eq("account_sid", args.account_sid)
+            .eq("account_sid", account_sid)
             .eq("counterparty", args.counterparty),
         ),
       args.limit,
@@ -203,16 +219,18 @@ export const getByCounterparty = query({
 
 export const updateStatus = mutation({
   args: {
-    account_sid: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
     sid: v.string(),
     status: v.string(),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
+    const account_sid = resolveAccountSid(args.account_sid);
     const message = await ctx.db
       .query("messages")
       .withIndex("by_sid", (q) =>
-        q.eq("account_sid", args.account_sid).eq("sid", args.sid),
+        q.eq("account_sid", account_sid).eq("sid", args.sid),
       )
       .first();
     if (!message) {
@@ -224,17 +242,20 @@ export const updateStatus = mutation({
 
 export const getFromTwilioBySidAndInsert = action({
   args: {
-    account_sid: v.string(),
-    auth_token: v.string(),
+    // Deprecated: use TWILIO_ACCOUNT_SID env var.
+    account_sid: v.optional(v.string()),
+    // Deprecated: use TWILIO_AUTH_TOKEN env var.
+    auth_token: v.optional(v.string()),
     sid: v.string(),
     incomingMessageCallback: v.optional(callbackValidator),
   },
   returns: schema.tables.messages.validator,
   handler: async (ctx, args): Promise<WithoutSystemFields<Doc<"messages">>> => {
+    const { account_sid, auth_token } = resolveCredentials(args);
     const message = await twilioRequest(
       `Messages/${args.sid}.json`,
-      args.account_sid,
-      args.auth_token,
+      account_sid,
+      auth_token,
       {},
       "GET",
     );

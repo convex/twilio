@@ -28,8 +28,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "action",
         "internal",
         {
-          account_sid: string;
-          auth_token: string;
+          account_sid?: string;
+          auth_token?: string;
           body: string;
           callback?: string;
           from: string;
@@ -65,7 +65,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       getByCounterparty: FunctionReference<
         "query",
         "internal",
-        { account_sid: string; counterparty: string; limit?: number },
+        { account_sid?: string; counterparty: string; limit?: number },
         Array<{
           account_sid: string;
           api_version: string;
@@ -95,7 +95,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       getBySid: FunctionReference<
         "query",
         "internal",
-        { account_sid: string; sid: string },
+        { account_sid?: string; sid: string },
         {
           account_sid: string;
           api_version: string;
@@ -125,7 +125,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       getFrom: FunctionReference<
         "query",
         "internal",
-        { account_sid: string; from: string; limit?: number },
+        { account_sid?: string; from: string; limit?: number },
         Array<{
           account_sid: string;
           api_version: string;
@@ -156,8 +156,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "action",
         "internal",
         {
-          account_sid: string;
-          auth_token: string;
+          account_sid?: string;
+          auth_token?: string;
           incomingMessageCallback?: string;
           sid: string;
         },
@@ -190,7 +190,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       getTo: FunctionReference<
         "query",
         "internal",
-        { account_sid: string; limit?: number; to: string },
+        { account_sid?: string; limit?: number; to: string },
         Array<{
           account_sid: string;
           api_version: string;
@@ -220,7 +220,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       list: FunctionReference<
         "query",
         "internal",
-        { account_sid: string; limit?: number },
+        { account_sid?: string; limit?: number },
         Array<{
           account_sid: string;
           api_version: string;
@@ -250,7 +250,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       listIncoming: FunctionReference<
         "query",
         "internal",
-        { account_sid: string; limit?: number },
+        { account_sid?: string; limit?: number },
         Array<{
           account_sid: string;
           api_version: string;
@@ -280,7 +280,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       listOutgoing: FunctionReference<
         "query",
         "internal",
-        { account_sid: string; limit?: number },
+        { account_sid?: string; limit?: number },
         Array<{
           account_sid: string;
           api_version: string;
@@ -310,7 +310,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       updateStatus: FunctionReference<
         "mutation",
         "internal",
-        { account_sid: string; sid: string; status: string },
+        { account_sid?: string; sid: string; status: string },
         null,
         Name
       >;
@@ -319,7 +319,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       create: FunctionReference<
         "action",
         "internal",
-        { account_sid: string; auth_token: string; number: string },
+        { account_sid?: string; auth_token?: string; number: string },
         any,
         Name
       >;
@@ -327,8 +327,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "action",
         "internal",
         {
-          account_sid: string;
-          auth_token: string;
+          account_sid?: string;
+          auth_token?: string;
           sid: string;
           sms_url: string;
         },

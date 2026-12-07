@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as credentials from "../credentials.js";
 import type * as messages from "../messages.js";
 import type * as phone_numbers from "../phone_numbers.js";
 import type * as utils from "../utils.js";
@@ -20,6 +21,7 @@ import type {
 import { anyApi, componentsGeneric } from "convex/server";
 
 const fullApi: ApiFromModules<{
+  credentials: typeof credentials;
   messages: typeof messages;
   phone_numbers: typeof phone_numbers;
   utils: typeof utils;
