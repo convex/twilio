@@ -214,6 +214,27 @@ describe("Twilio credentials", () => {
     expect(warn).toHaveBeenCalledWith(deprecationWarning);
   });
 
+  test("with only TWILIO_ACCOUNT_SID bound, sends and reads use the same account", async () => {
+    const twilio = new Twilio(app.components.twilio, {
+      TWILIO_ACCOUNT_SID: OPTION_SID,
+      TWILIO_AUTH_TOKEN: OPTION_TOKEN,
+    });
+    vi.stubEnv("TWILIO_ACCOUNT_SID", ENV_SID);
+    const t = createTest();
+    await send(t, twilio);
+    expect(sentRequest().auth).toBe(`${OPTION_SID}:${OPTION_TOKEN}`);
+    expect(await t.action((ctx) => twilio.list(ctx))).toHaveLength(1);
+    // The status webhook finds the message under the same account.
+    await t.mutation(app.components.twilio.messages.updateStatus, {
+      account_sid: OPTION_SID,
+      sid: "SM123",
+      status: "delivered",
+    });
+    expect(
+      await t.action((ctx) => twilio.getMessageBySid(ctx, { sid: "SM123" })),
+    ).toMatchObject({ status: "delivered" });
+  });
+
   test("the constructor doesn't throw without credentials", () => {
     expect(() => new Twilio(app.components.twilio, {})).not.toThrow();
   });
