@@ -34,7 +34,7 @@ export function resolveCredentials(forwarded: {
 // Prefer the component's TWILIO_ACCOUNT_SID env var. Fall back to the
 // deprecated account SID forwarded by the client.
 export function resolveAccountSid(forwarded: string | undefined): string {
-  if (env.TWILIO_ACCOUNT_SID) {
+  if (env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN) {
     return env.TWILIO_ACCOUNT_SID;
   }
   if (forwarded) {
