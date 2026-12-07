@@ -25,6 +25,4 @@ app.use(twilio, {
 ```
 
 Existing setups keep working: without the env vars, the component falls back to
-the credentials passed by the client and logs a deprecation warning. Each
-install serves one Twilio account, so a client passing a different account SID
-throws; install the component once per account to use several.
+the credentials passed by the client and logs a deprecation warning.

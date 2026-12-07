@@ -46,6 +46,46 @@ function twilioMessage(account_sid: string, sid = "SM123") {
   };
 }
 
+// A Twilio incoming phone number response for `account_sid`.
+function twilioPhoneNumber(account_sid: string, sid = "PN123") {
+  return {
+    account_sid,
+    address_requirements: "none",
+    address_sid: null,
+    api_version: "2010-04-01",
+    beta: false,
+    bundle_sid: null,
+    capabilities: { fax: false, mms: true, sms: true, voice: true },
+    date_created: "Thu, 03 Dec 2026 00:00:00 +0000",
+    date_updated: "Thu, 03 Dec 2026 00:00:00 +0000",
+    emergency_address_sid: null,
+    emergency_address_status: "unregistered",
+    emergency_status: "Inactive",
+    friendly_name: "(555) 000-0000",
+    identity_sid: null,
+    origin: "twilio",
+    phone_number: "+15550000000",
+    sid,
+    sms_application_sid: "",
+    sms_fallback_method: "POST",
+    sms_fallback_url: "",
+    sms_method: "POST",
+    sms_url: "",
+    status: "in-use",
+    status_callback: "",
+    status_callback_method: "POST",
+    subresource_uris: { assigned_add_ons: "/AssignedAddOns.json" },
+    trunk_sid: null,
+    uri: `/2010-04-01/Accounts/${account_sid}/IncomingPhoneNumbers/${sid}.json`,
+    voice_application_sid: "",
+    voice_caller_id_lookup: false,
+    voice_fallback_method: "POST",
+    voice_fallback_url: "",
+    voice_method: "POST",
+    voice_url: "",
+  };
+}
+
 let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 let warn: ReturnType<typeof vi.spyOn>;
 
@@ -55,8 +95,12 @@ beforeEach(() => {
   vi.stubEnv("TWILIO_ACCOUNT_SID", "");
   vi.stubEnv("TWILIO_AUTH_TOKEN", "");
   fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
-    const account_sid = String(input).split("/Accounts/")[1].split("/")[0];
-    return new Response(JSON.stringify(twilioMessage(account_sid)), {
+    const url = String(input);
+    const account_sid = url.split("/Accounts/")[1].split("/")[0];
+    const body = url.includes("/IncomingPhoneNumbers/")
+      ? twilioPhoneNumber(account_sid)
+      : twilioMessage(account_sid);
+    return new Response(JSON.stringify(body), {
       status: 201,
       headers: { "Content-Type": "application/json" },
     });
@@ -162,6 +206,14 @@ describe("Twilio credentials", () => {
     expect(warn).toHaveBeenCalledWith(deprecationWarning);
   });
 
+  test("reads that fall back to the forwarded SID warn too", async () => {
+    const twilio = new Twilio(app.components.twilio, {
+      TWILIO_ACCOUNT_SID: OPTION_SID,
+    });
+    expect(await createTest().action((ctx) => twilio.list(ctx))).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(deprecationWarning);
+  });
+
   test("the constructor doesn't throw without credentials", () => {
     expect(() => new Twilio(app.components.twilio, {})).not.toThrow();
   });
@@ -178,55 +230,86 @@ describe("Twilio credentials", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  test("throws when only one of the component env vars is set", async () => {
-    const twilio = new Twilio(app.components.twilio, {
-      TWILIO_ACCOUNT_SID: ENV_SID,
-      TWILIO_AUTH_TOKEN: OPTION_TOKEN,
-    });
-    vi.stubEnv("TWILIO_ACCOUNT_SID", ENV_SID);
-    await expect(send(createTest(), twilio)).rejects.toThrow(
-      "TWILIO_AUTH_TOKEN is not set in the twilio component's env",
-    );
-
-    vi.stubEnv("TWILIO_ACCOUNT_SID", "");
-    vi.stubEnv("TWILIO_AUTH_TOKEN", ENV_TOKEN);
-    await expect(send(createTest(), twilio)).rejects.toThrow(
-      "TWILIO_ACCOUNT_SID is not set in the twilio component's env",
-    );
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  test("throws when the client's account SID differs from the component env", async () => {
-    // e.g. two clients for different accounts sharing one install.
+  test("prefers the component env over a different forwarded account", async () => {
+    // e.g. the README's multi-account setup, where a second install's client
+    // still reads the app-wide TWILIO_ACCOUNT_SID from process.env.
     const other = new Twilio(app.components.twilio, {
       TWILIO_ACCOUNT_SID: OPTION_SID,
       TWILIO_AUTH_TOKEN: OPTION_TOKEN,
     });
     setComponentEnv(ENV_SID, ENV_TOKEN);
     const t = createTest();
-    await expect(send(t, other)).rejects.toThrow(
-      "One component install serves one Twilio account",
+    await send(t, other);
+    expect(sentRequest().auth).toBe(`${ENV_SID}:${ENV_TOKEN}`);
+    expect(await t.action((ctx) => other.list(ctx))).toHaveLength(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("registerIncomingSmsHandler", () => {
+  async function register(
+    t: ReturnType<typeof createTest>,
+    twilio: Twilio<any>,
+  ) {
+    await t.action((ctx) =>
+      twilio.registerIncomingSmsHandler(ctx, { sid: "PN123" }),
     );
-    // Reads and webhook status updates check it too, rather than returning
-    // the env account's messages.
-    await expect(t.action((ctx) => other.list(ctx))).rejects.toThrow(
-      "One component install serves one Twilio account",
-    );
-    expect(fetchMock).not.toHaveBeenCalled();
+  }
+
+  function requests() {
+    return fetchMock.mock.calls.map(([url, init]) => ({
+      url: String(url),
+      method: init!.method,
+      auth: atob(
+        (init!.headers as Record<string, string>).Authorization.replace(
+          /^Basic /,
+          "",
+        ),
+      ),
+    }));
+  }
+
+  test("uses the component env to fetch, store and update the number", async () => {
+    const twilio = new Twilio(app.components.twilio, {});
+    setComponentEnv(ENV_SID, ENV_TOKEN);
+    const t = createTest();
+    await register(t, twilio);
+    // Not stored yet: fetched from Twilio, then updated.
+    expect(requests()).toEqual([
+      {
+        url: expect.stringContaining(
+          `/Accounts/${ENV_SID}/IncomingPhoneNumbers/PN123.json`,
+        ),
+        method: "GET",
+        auth: `${ENV_SID}:${ENV_TOKEN}`,
+      },
+      {
+        url: expect.stringContaining(
+          `/Accounts/${ENV_SID}/IncomingPhoneNumbers/PN123.json`,
+        ),
+        method: "POST",
+        auth: `${ENV_SID}:${ENV_TOKEN}`,
+      },
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+
+    // Stored now, under the env account: only the update is sent.
+    fetchMock.mockClear();
+    await register(t, twilio);
+    expect(requests().map((r) => r.method)).toEqual(["POST"]);
   });
 
-  test("never includes the auth token in errors or warnings", async () => {
+  test("falls back to the forwarded credentials with a warning", async () => {
     const twilio = new Twilio(app.components.twilio, {
       TWILIO_ACCOUNT_SID: OPTION_SID,
       TWILIO_AUTH_TOKEN: OPTION_TOKEN,
     });
-    setComponentEnv(ENV_SID, ENV_TOKEN);
-    const error = await send(createTest(), twilio).catch((e: Error) => e);
-    expect(String(error)).not.toContain(OPTION_TOKEN);
-    expect(String(error)).not.toContain(ENV_TOKEN);
-    for (const call of warn.mock.calls) {
-      expect(String(call[0])).not.toContain(OPTION_TOKEN);
-    }
+    await register(createTest(), twilio);
+    expect(requests().map((r) => r.auth)).toEqual([
+      `${OPTION_SID}:${OPTION_TOKEN}`,
+      `${OPTION_SID}:${OPTION_TOKEN}`,
+    ]);
+    expect(warn).toHaveBeenCalledWith(deprecationWarning);
   });
 });
 

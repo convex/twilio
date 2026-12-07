@@ -8,5 +8,5 @@ To run it:
 2. Set your Twilio credentials, since the example requires them to deploy:
    `npx convex env set TWILIO_ACCOUNT_SID ACxxxxx` and
    `npx convex env set TWILIO_AUTH_TOKEN xxxxx`. Set `TWILIO_PHONE_NUMBER` to
-   send messages.
+   send messages, and `TWILIO_PHONE_NUMBER_SID` to receive them.
 3. Run `npm run dev`.
