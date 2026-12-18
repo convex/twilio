@@ -82,7 +82,7 @@
     "globals": "17.15.0",
     "pkg-pr-new": "0.0.95",
     "prettier": "3.10.2",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "typescript-eslint": "8.75.0",
     "vitest": "5.1.2"
   },
